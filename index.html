@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calorie Track — Счетчик калорий</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg: #0f0f23;
+            --surface: #1a1a2e;
+            --surface-light: #252542;
+            --border: #2d2d52;
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+            --accent: #22c55e;
+            --accent-dim: #16a34a;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --info: #3b82f6;
+        }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .app { width: 100%; max-width: 420px; }
+        .header { text-align: center; margin-bottom: 24px; }
+        .header h1 { font-size: 1.8rem; font-weight: 900; }
+        .header p { color: var(--text-muted); margin-top: 4px; }
+
+        /* Progress Ring */
+        .progress-card {
+            background: var(--surface);
+            border-radius: 24px;
+            padding: 28px;
+            text-align: center;
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+        }
+        .ring-wrapper { position: relative; width: 200px; height: 200px; margin: 0 auto 16px; }
+        .ring-bg, .ring-fill { fill: none; stroke-width: 14; }
+        .ring-bg { stroke: var(--surface-light); }
+        .ring-fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 0.6s ease; }
+        .ring-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); }
+        .ring-cal { font-size: 2.4rem; font-weight: 900; line-height: 1; }
+        .ring-label { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
+        .stats-row {
+            display: flex; justify-content: center; gap: 32px;
+        }
+        .stat { text-align: center; }
+        .stat-num { font-size: 1.3rem; font-weight: 700; }
+        .stat-label { font-size: 0.75rem; color: var(--text-muted); }
+
+        /* Tabs */
+        .tabs {
+            display: flex; gap: 8px; margin-bottom: 16px;
+        }
+        .tab {
+            flex: 1; padding: 12px; border-radius: 14px; border: 1px solid var(--border);
+            background: var(--surface); color: var(--text-muted); font-weight: 600;
+            cursor: pointer; transition: all 0.2s; text-align: center; font-size: 0.9rem;
+        }
+        .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+        /* Form */
+        .form {
+            background: var(--surface);
+            border-radius: 20px;
+            padding: 20px;
+            border: 1px solid var(--border);
+            margin-bottom: 20px;
+        }
+        .form-group { margin-bottom: 14px; }
+        .form-group:last-child { margin-bottom: 0; }
+        .form label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .form input, .form select {
+            width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border);
+            background: var(--surface-light); color: var(--text); font-size: 1rem; font-family: inherit;
+            outline: none; transition: border-color 0.2s;
+        }
+        .form input:focus, .form select:focus { border-color: var(--accent); }
+        .form button {
+            width: 100%; padding: 14px; border-radius: 12px; border: none; background: var(--accent);
+            color: #fff; font-weight: 700; font-size: 1rem; cursor: pointer; transition: all 0.2s;
+        }
+        .form button:hover { background: var(--accent-dim); transform: translateY(-1px); }
+
+        /* List */
+        .list-title {
+            font-size: 0.85rem; color: var(--text-muted); font-weight: 600; margin-bottom: 12px;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .list {
+            background: var(--surface);
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        .item {
+            display: flex; align-items: center; padding: 14px 18px; gap: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        .item:last-child { border-bottom: none; }
+        .item-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; background: var(--surface-light); }
+        .item-info { flex: 1; }
+        .item-name { font-weight: 600; font-size: 0.95rem; }
+        .item-meta { font-size: 0.75rem; color: var(--text-muted); }
+        .item-cals { font-weight: 800; font-size: 1.1rem; }
+        .item-cals.in { color: var(--accent); }
+        .item-cals.out { color: var(--danger); }
+        .item-del {
+            background: none; border: none; color: var(--text-muted); font-size: 1.2rem; cursor: pointer; padding: 4px;
+            transition: color 0.2s;
+        }
+        .item-del:hover { color: var(--danger); }
+
+        .empty {
+            text-align: center; padding: 40px 20px; color: var(--text-muted);
+        }
+        .empty-icon { font-size: 3rem; margin-bottom: 8px; }
+
+        /* Settings modal */
+        .overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+            display: none; z-index: 100; justify-content: center; align-items: center; padding: 20px;
+        }
+        .overlay.show { display: flex; }
+        .modal {
+            background: var(--surface); border-radius: 24px; padding: 28px; max-width: 400px; width: 100%;
+            border: 1px solid var(--border);
+        }
+        .modal h3 { margin-bottom: 20px; font-size: 1.2rem; }
+        .modal .form-group { margin-bottom: 16px; }
+        .modal-actions { display: flex; gap: 10px; margin-top: 24px; }
+        .modal-actions button { flex: 1; padding: 12px; border-radius: 12px; border: none; font-weight: 600; cursor: pointer; }
+        .btn-save { background: var(--accent); color: #fff; }
+        .btn-cancel { background: var(--surface-light); color: var(--text); }
+
+        .settings-btn {
+            position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px;
+            border-radius: 50%; background: var(--surface-light); border: 1px solid var(--border);
+            color: var(--text); display: flex; align-items: center; justify-content: center;
+            cursor: pointer; font-size: 1.2rem; z-index: 50; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <div class="header">
+            <h1>🔥 Calorie Track</h1>
+            <p>Счетчик калорий</p>
+        </div>
+
+        <div class="progress-card">
+            <div class="ring-wrapper">
+                <svg width="200" height="200" viewBox="0 0 200 200">
+                    <circle class="ring-bg" cx="100" cy="100" r="80"></circle>
+                    <circle id="ring" class="ring-fill" cx="100" cy="100" r="80"
+                        stroke-dasharray="502.65" stroke-dashoffset="502.65" transform="rotate(-90 100 100)"></circle>
+                </svg>
+                <div class="ring-text">
+                    <div class="ring-cal" id="ringCal">0</div>
+                    <div class="ring-label" id="ringLabel">/ 2000 ккал</div>
+                </div>
+            </div>
+            <div class="stats-row">
+                <div class="stat">
+                    <div class="stat-num in" id="statIn" style="color:var(--accent)">0</div>
+                    <div class="stat-label">Съедено</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-num out" id="statOut" style="color:var(--danger)">0</div>
+                    <div class="stat-label">Сожжено</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-num" id="statNet" style="color:var(--text)">0</div>
+                    <div class="stat-label">Баланс</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="setTab('in')">🍎 Прием пищи</div>
+            <div class="tab" onclick="setTab('out')">🏃 Тренировка</div>
+        </div>
+
+        <div class="form">
+            <div class="form-group">
+                <label>Название</label>
+                <input type="text" id="itemName" placeholder="Например: Овсянка с ягодами">
+            </div>
+            <div class="form-group">
+                <label>Калории</label>
+                <input type="number" id="itemCals" placeholder="300">
+            </div>
+            <div class="form-group">
+                <label>Порция / время</label>
+                <input type="text" id="itemMeta" placeholder="100 г (или 30 мин)">
+            </div>
+            <button onclick="addItem()">Добавить</button>
+        </div>
+
+        <div class="list-title">📋 Сегодня</div>
+        <div class="list" id="list">
+            <div class="empty">
+                <div class="empty-icon">📝</div>
+                <div>Пока ничего не добавлено</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="overlay" id="overlay">
+        <div class="modal">
+            <h3>⚙️ Настройки</h3>
+            <div class="form-group">
+                <label>Дневная норма калорий</label>
+                <input type="number" id="settingGoal" value="2000">
+            </div>
+            <div class="form-group">
+                <label>Сбросить данные</label>
+                <button class="btn-cancel" style="width:100%" onclick="resetData()">🗑️ Очистить все</button>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeSettings()">Отмена</button>
+                <button class="btn-save" onclick="saveSettings()">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <button class="settings-btn" onclick="openSettings()">⚙️</button>
+
+<script>
+let items = JSON.parse(localStorage.getItem('ct_items') || '[]');
+let goal = parseInt(localStorage.getItem('ct_goal') || '2000');
+let currentTab = 'in';
+
+function save() { localStorage.setItem('ct_items', JSON.stringify(items)); }
+function saveGoal() { localStorage.setItem('ct_goal', goal.toString()); }
+
+function setTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (tab==='in')===(i===0)));
+}
+
+function addItem() {
+    const name = document.getElementById('itemName').value.trim();
+    const cals = parseInt(document.getElementById('itemCals').value);
+    const meta = document.getElementById('itemMeta').value.trim();
+    if (!name || !cals || cals <= 0) { alert('Введите название и калории'); return; }
+    items.unshift({ id: Date.now(), name, cals, meta, type: currentTab });
+    save();
+    render();
+    document.getElementById('itemName').value = '';
+    document.getElementById('itemCals').value = '';
+    document.getElementById('itemMeta').value = '';
+}
+
+function removeItem(id) {
+    items = items.filter(i => i.id !== id);
+    save();
+    render();
+}
+
+function render() {
+    const list = document.getElementById('list');
+    if (items.length === 0) {
+        list.innerHTML = '<div class="empty"><div class="empty-icon">📝</div><div>Пока ничего не добавлено</div></div>';
+    } else {
+        list.innerHTML = items.map(it => `
+            <div class="item">
+                <div class="item-icon">${it.type==='in'?'🍎':'🏃'}</div>
+                <div class="item-info">
+                    <div class="item-name">${it.name}</div>
+                    <div class="item-meta">${it.meta||''}</div>
+                </div>
+                <div class="item-cals ${it.type}">${it.type==='in'?'+':'-'}${it.cals}</div>
+                <button class="item-del" onclick="removeItem(${it.id})">×</button>
+            </div>
+        `).join('');
+    }
+
+    const totalIn = items.filter(i => i.type==='in').reduce((s,i)=>s+i.cals,0);
+    const totalOut = items.filter(i => i.type==='out').reduce((s,i)=>s+i.cals,0);
+    const net = totalIn - totalOut;
+
+    document.getElementById('statIn').textContent = totalIn;
+    document.getElementById('statOut').textContent = totalOut;
+    document.getElementById('statNet').textContent = net;
+    document.getElementById('statNet').style.color = net > goal ? '#ef4444' : '#22c55e';
+    document.getElementById('ringCal').textContent = net;
+    document.getElementById('ringLabel').textContent = `/ ${goal} ккал`;
+
+    const ring = document.getElementById('ring');
+    const max = 502.65;
+    const pct = Math.min(Math.max(net / goal, 0), 1);
+    ring.style.strokeDashoffset = max - (max * pct);
+    ring.style.stroke = pct > 1 ? '#ef4444' : (pct > 0.8 ? '#f59e0b' : '#22c55e');
+}
+
+function openSettings() { document.getElementById('settingGoal').value = goal; document.getElementById('overlay').classList.add('show'); }
+function closeSettings() { document.getElementById('overlay').classList.remove('show'); }
+function saveSettings() { goal = parseInt(document.getElementById('settingGoal').value) || 2000; saveGoal(); closeSettings(); render(); }
+function resetData() { if (confirm('Удалить все данные?')) { items = []; save(); render(); closeSettings(); } }
+
+render();
+</script>
+</body>
+</html>
